@@ -26,6 +26,7 @@ keys ⇒ Google Play Integrity cannot pass — accepted.
   - `ota.md` — OTA server format, hosting, and the official-12.9 → Nopenix upgrade path
   - `branding.md` — where/how the "Nopenix" identity is injected
   - `signing.md` — keys, AVB, recovery trust
+  - `gapps.md` — UNOFFICIAL companion doc: MindTheGapps install/repair after OTAs (not part of the release)
   - `device/` — device facts (specs, partitions, firmware)
   - `dev-prod.md` — the dev/prod two-line policy: channels, hardening, release gates
   - `daily-driver.md` — (superseded by dev-prod.md, kept for history)

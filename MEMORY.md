@@ -3,6 +3,58 @@
 > Rules: Every agent MUST append new gotchas/pitfalls/facts here (no permission needed for
 > appending). Never delete or rewrite existing entries. Date-prefix each entry. Keep it short.
 > Longer write-ups belong in `docs/` (ask permission for those).
+
+- 2026-11-01 (4th) — GAPPS FIX COMPLETE: MindTheGapps 16.0.0-arm64-20261023_034858
+  sideloaded from our Lineage recovery (agent-driven; `Total xfer: 1.00x`). GmsCore/
+  GSF/Phonesky/Velvet/Wellbeing/PartnerSetup/Restore now in /product|/system_ext
+  priv-app WITH privapp-permissions-mtg.xml + google-*.xml whitelists. Post-boot:
+  Play MainActivity alive 18s+ (was 0.5s self-kill), gms.persistent stable, ZERO
+  crash-buffer entries. NOTE: post-flash gms+vending resolve codePath to /data/app
+  with SYSTEM+UPDATED_SYSTEM_APP flags — that is the CORRECT updated-system-app
+  state (base in priv-app, staged data updates in /data); do not mistake it for the
+  old bug (old bug had NO priv-app base at all). Earlier GApps attempt errored once
+  (recovery showed `cp: Too many symbolic links`); same zip + procedure succeeded on
+  retry — treat that error as transient/retryable.
+- 2026-11-01 (3rd) — GAPS NEVER FLASHED / GMS CRASH-LOOP ROOT CAUSE (d2s prod
+  build): Play Store + GMS were installed as USER apps in /data (com.android.vending
+  + com.google.android.gms, flags=0, no SYSTEM/PRIVILEGED) — never as system priv-apps.
+  Result: SecurityException crash loops (GMS "Missing permission to control media"
+  416x + INTERACT_ACROSS_USERS ~100x; Play MANAGE_USERS SecurityException on create).
+  No privapp-permissions whitelist for com.google.android.gms existed in any
+  /etc/permissions dir; recovery logs showed the only sideload ever run was the
+  Nopenix OTA — MindTheGapps was never applied. FIX: pm uninstall --user 0 of all
+  /data user copies (gms, vending, gsf, googlequicksearchbox, partnersetup,
+  apps.restore, expressive_gms, talkback, gearhead, tts, wellbeing) + Magisk
+  denylist emptied (com.android.vending incl. isolated:/ns entries were denylisted
+  = Play would break post-flash; `magisk --denylist ls` shows ns entries with
+  trailing colon, rm with exact `ns pkg:` syntax). Then sideloaded MTG (see 4th).
+
+
+- 2026-11-01 (3rd) — GAPS NEVER FLASHED / GMS CRASH-LOOP ROOT CAUSE (d2s prod
+  build): Play Store + GMS were installed as USER apps in /data (com.android.vending
+  + com.google.android.gms, flags=0, no SYSTEM/PRIVILEGED) — never as system priv-apps.
+  Result: SecurityException crash loops (GMS "Missing permission to control media"
+  416x + INTERACT_ACROSS_USERS ~100x; Play MANAGE_USERS SecurityException on create).
+  No privapp-permissions whitelist for com.google.android.gms existed in any
+  /etc/permissions dir; recovery logs showed the only sideload ever run was the
+  Nopenix OTA — MindTheGapps was never applied. FIX: pm uninstall --user 0 of all
+  /data user copies (gms, vending, gsf, googlequicksearchbox, partnersetup,
+  apps.restore, expressive_gms, talkback, gearhead, tts, wellbeing) + Magisk
+  denylist emptied (com.android.vending incl. isolated:/ns entries were denylisted
+  = Play would break post-flash; `magisk --denylist ls` shows ns entries with
+  trailing colon, rm with exact `ns pkg:` syntax). Then sideloaded MTG (see 4th).
+
+- 2026-11-01 (4th) — GAPPS FIX COMPLETE: MindTheGapps 16.0.0-arm64-20261023_034858
+  sideloaded from our Lineage recovery (agent-driven; `Total xfer: 1.00x`). GmsCore/
+  GSF/Phonesky/Velvet/Wellbeing/PartnerSetup/Restore now in /product|/system_ext
+  priv-app WITH privapp-permissions-mtg.xml + google-*.xml whitelists. Post-boot:
+  Play MainActivity alive 18s+ (was 0.5s self-kill), gms.persistent stable, ZERO
+  crash-buffer entries. NOTE: post-flash gms+vending resolve codePath to /data/app
+  with SYSTEM+UPDATED_SYSTEM_APP flags — that is the CORRECT updated-system-app
+  state (base in priv-app, staged data updates in /data); do not mistake it for the
+  old bug (old bug had NO priv-app base at all). Earlier GApps attempt errored once
+  (recovery showed `cp: Too many symbolic links`); same zip + procedure succeeded on
+  retry — treat that error as transient/retryable.
 - 2026-11-01 (2nd) — RELEASE MATRIX PROVEN + FORMAT LOCKED. Owner flashed the
   prod ROOTED OTA: zero errors, magiskd root, Magisk Installed, SELinux
   enforcing. GitHub Release body format is now FIXED ("exactly in this format"

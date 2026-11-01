@@ -96,5 +96,6 @@ pushing to its `16.0` (or blob) branch.
 - How did the official builds work? `docs/history.md`.
 - How do OTAs work and how do we serve them? `docs/ota.md`.
 - How do I build locally and publish a release? `docs/build-guide.md` + `docs/release.md`.
+- GApps on this ROM? UNOFFICIAL — `docs/gapps.md` (MindTheGapps install/repair; every OTA wipes it — re-sideload).
 - What has gone wrong before? `MEMORY.md`.
 - What's the current state / what to do next? `docs/ROADMAP.md` and the latest entry in `releases/`.

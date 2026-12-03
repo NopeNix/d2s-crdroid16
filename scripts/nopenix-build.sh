@@ -153,8 +153,8 @@ run_variant() {
     else
       lunch "lineage_d2s-$rel-user" >/dev/null
     fi
-    local SIGNED="out/signed-tf-$v.zip"
-    local OTA="out/ota-$v.zip"
+    SIGNED="out/signed-tf-$v.zip"
+    OTA="out/ota-$v.zip"
     rm -rf out/tf-dir out/signed-tf-x
     mkdir -p out/tf-dir
     unzip -qo "$TF" -d out/tf-dir
@@ -174,6 +174,14 @@ run_variant() {
     # channel gate (must print OK for the intended channel)
     bash "$HUB_DIR/scripts/verify-ota-channel.sh" "$SIGNED" "$v"
   ) > "$SLOG" 2>&1 || die "variant $v: sign failed (see $SLOG)"
+
+  # SIGNED/OTA are subshell-assigned above; re-derive for post-sign stages.
+  # (They were once `local` inside the subshell — an unbound-variable bug
+  #  that aborted the pipeline at the magisk stage, 2026-12-03.)
+  local SIGNED="$SRC/out/signed-tf-$v.zip"
+  local OTA="$SRC/out/ota-$v.zip"
+  local REC="$SRC/out/signed-tf-x/IMAGES/recovery.img"
+  [ -f "$SIGNED" ] || die "variant $v: signed TF missing at $SIGNED"
 
   # Signed Magisk zip (official workstream 2026-11-01): flashable via OUR
   # recovery on both lines, release-asset only — NEVER referenced in ota/*.json.

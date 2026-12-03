@@ -25,6 +25,7 @@ MAGISK_SHA256=89cefac0a318afa39fb3880c45c87b036c05bc1ebf02a7a715b7f8d7c26ac6e7
 MAGISK_URL="https://github.com/topjohnwu/Magisk/releases/download/${MAGISK_TAG}/Magisk-${MAGISK_TAG}.apk"
 TOOLCHAIN_DIR=${MAGISK_TOOLCHAIN_DIR:-/srv/android/magisk-toolchain/${MAGISK_TAG}}
 
+HUB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TF="${1:?usage: make-magisk-zip.sh <signed-target-files.zip> <dev|prod> <outdir> <YYYYMMDD>}"
 VARIANT="${2:?usage: make-magisk-zip.sh <signed-target-files.zip> <dev|prod> <outdir> <YYYYMMDD>}"
 OUTDIR="${3:?usage: make-magisk-zip.sh <signed-target-files.zip> <dev|prod> <outdir> <YYYYMMDD>}"
@@ -73,10 +74,14 @@ unzip -qo "$TF" 'IMAGES/boot.img' -d "$WORK"
 log "patching boot.img per assets/boot_patch.sh (pinned $MAGISK_TAG)"
 # Delegates to the shared, single-source-of-truth patch sequence
 # (scripts/magisk-patch-boot.sh) — see that file for the full history.
+# The helper expects boot.img in the WORK ROOT (it does `cd "$WORK"; [ -f
+# boot.img ]`), so stage it there — mirroring make-rooted-ota.sh.
+cp "$WORK/IMAGES/boot.img" "$WORK/boot.img"
 export MAGISK_TOOLCHAIN_DIR="$TOOLCHAIN_DIR"
 bash "$HUB_DIR/scripts/magisk-patch-boot.sh" "$WORK" new-boot.img
 
 # ------------------------------------------------- assemble zip ----
+mkdir -p "$OUTDIR"  # signapk writes $ZIPOUT inside OUTDIR — before signing
 ZIPOUT="$OUTDIR/Nopenix-magisk-$MAGISK_TAG-${VARIANT}-${DATESTAMP}-d2s.zip"
 STAGE="$WORK/zip"
 mkdir -p "$STAGE/META-INF/com/google/android"

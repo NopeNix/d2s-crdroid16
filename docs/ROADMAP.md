@@ -9,7 +9,11 @@ REBUILT with the Updater-channel fix and installed via a real in-place OTA
 `docs/flash-day-handover-14.md` (+ its addendum) and
 `releases/nopenix-13.0-20261030-prod.md`. **DoD gate CLOSED 2026-10-30**:
 Setup Wizard done, functional pass GREEN; Magisk + banking apps OUT OF SCOPE
-(owner decision — prod is rootless).
+(owner decision — prod is rootless). **Now at 13.1 (Nov 2026 ASB, SPL
+2026-11-01, shipped 2026-12-03, installed via Updater OTA, owner functional
+pass green 2026-12-04 — see `releases/nopenix-13.1-20261203-{dev,prod}.md`).
+Kernel ASB backport = scoped follow-up (BT/Mali/FUSE/dmabuf/f2fs/binder gap,
+per-CVE assessment in MEMORY.md 2026-12-03); does not block 13.1.
 Dev = open debug playground (userdebug + debug knobs, adb-root); prod = the
 owner's hardened daily driver, rootless (owner decision 2026-10-30: no Magisk,
 banking-app root hiding out of scope; see docs/dev-prod.md policy update),
@@ -71,8 +75,10 @@ Legend: ⚪ todo · 🟡 in progress · 🟢 done · 🔴 blocked
       with the channel fix, republished, verified via a real in-place OTA)
 - [x] Updater-channel fix landed (d2s `88bd604`) + mandatory pre-publish check
       `scripts/verify-ota-channel.sh` (hub, run-sign-prod.sh stage 5)
-- [ ] Monthly: `repo sync` crDroid 16.0 upstream → rebuild → release (patch-level bump)
+- [ ] Monthly: `repo sync` crDroid 16.0 upstream → rebuild → release (patch-level bump) — 13.1/Nov-ASB cycle done 2026-12-01→03 (SPL 2026-11-01); next = Dec ASB when upstream carries it
+- [x] 13.1 shipped + installed via Updater OTA, owner functional pass green (2026-12-04) — rooted-OTA acceptance still pending
 - [ ] Track upstream security merges: crdroidandroid 16.0 branches carry the ASB patches
+- [ ] Kernel ASB backport follow-up (BT/Mali/FUSE/dmabuf/f2fs/binder — see MEMORY.md 2026-12-03)
 - [ ] Watch for crDroid upstream abandoning 16.0 → decide: pin vs. rebase to Lineage 23.2 directly
 
 ## Phase 4 — Optional hygiene

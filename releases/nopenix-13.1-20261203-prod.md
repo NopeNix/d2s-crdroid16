@@ -41,5 +41,24 @@ dev TF as prod — correctly refused. Full rebuild completed clean.
 
 ## Acceptance
 
-⚠ On-device acceptance tests for the ROOTED zip: PENDING.
-Back up before first install.
+- ✅ **On-device acceptance tests DONE (owner, 2026-12-04)**: 13.1 rootless prod
+  installed via in-place OTA (boot reason `reboot,ota`), functional pass green —
+  calls incl. speakerphone, camera, S-Pen, outdoor GNSS, Play/GMS all confirmed
+  working by the owner. Agent audit (read-only adb, same day): hardened props
+  (user / secure / non-debuggable / SELinux enforcing, `init.debug.rc` absent),
+  LTE+WiFi up, BT on, sensors/cameras enumerated, audio HAL present, GNSS bound,
+  GMS location perms granted. Boot-log noise, all benign: qualitrain
+  credential-encrypted-storage crash ×2 at boot (app bug), one GMS
+  `INTERACT_ACROSS_USERS` system_server crash (GMS is a user-app install via
+  Aurora Store, not a priv-app — recovered; see below), Maps background ANR ×2
+  during first-run init.
+- ⚠ On-device acceptance tests for the ROOTED zip: still PENDING. Back up before
+  first install. (Full partition backup verified 2026-12-04:
+  `/srv/android/backup-20261204/`, gzip-verified, 33-entry SHA256 manifest.)
+- ⚠ GApps posture (recorded 2026-12-04): by design per `docs/gapps.md`, GMS/Play
+  are NOT on this image (OTA wipes them). Current phone state: GMS 26.45.31 +
+  Play 53.8 installed as user apps via Aurora Store (`installerPackageName=
+  com.aurora.store`); `com.google.android.gsf` not installed; GMS location
+  perms granted (Nov 13 lesson applied — post-OTA grants re-done). If Play
+  ever misbehaves, the Nov 1 playbook applies: uninstall `/data` copies +
+  sideload MindTheGapps from recovery.

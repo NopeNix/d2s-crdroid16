@@ -4,6 +4,70 @@
 > appending). Never delete or rewrite existing entries. Date-prefix each entry. Keep it short.
 > Longer write-ups belong in `docs/` (ask permission for those).
 
+- 2026-12-04 — 13.1 ACCEPTANCE GREEN (owner functional pass: calls incl. speakerphone, camera, S-Pen, outdoor GNSS, Play/GMS — all confirmed working). Agent read-only adb audit green: hardened props, LTE+WiFi, BT, sensors, cameras, audio HAL, GNSS bound, GMS location perms granted. Boot-log noise all benign: qualitrain cred-encrypted-storage crash x2 at boot (app bug), ONE GMS INTERACT_ACROSS_USERS system_server crash (GMS is Aurora user-app install, not priv-app — recovered), Maps bg ANR x2 at first-run init. GApps posture recorded in releases/nopenix-13.1-20261203-prod.md. 2026-12-04 full partition backup verified (gzip OK, 246GB userdata, 33-entry manifest). Fired one-shot cron removed.
+
+
+- 2026-11-01 (7th) — PAYPAL VERSION LADDER MAPPED (all owner-provided APKMirror .apkm):
+  10.19.0 → local crash (StrongBox NPE, see 5th/6th). 9.2.0 → app RUNS, real login form,
+  but server gate: "this beta is not available for your account yet" (string NOT in APK —
+  server feature-flag; documented community-wide since 2026-09-26, even on Play/certified
+  devices). 8.107.0 (community-recommended last-stable) → boots WITHOUT AppVerifier crash
+  but server kills it: "Something went wrong… Try logging in with your browser instead"
+  (AppTerminationActivity). So: 10.x = client-side hardware check fails; ≤9.x = client
+  fine but PayPal server refuses old versions for this account. Remaining paths:
+  (a) browser login is the reliable fallback; (b) LSPosed/oslokrok to no-op AppVerifier
+  on 10.x (needs Zygisk+LSPosed, owner decision); (c) wait out PayPal's rollout gate.
+  Phone state after tests: 8.107.0 currently installed (can be swapped back to 9.2.0 —
+  both .apkm still in /sdcard/Download + /tmp/ppapk/).
+- 2026-11-01 (8th) — PAYPAL WORKING — ROOT CAUSE OF THE ZYGISK BIT (owner found it):
+  with Zygisk ON, Magisk's denylist INJECTS Zygisk hooks into the denylisted app's
+  process — that injection is exactly what PayPal's RASP anti-tamper detects → server
+  rejects ("Something went wrong / use browser"). With Zygisk OFF, no in-process
+  injection happens; PayPal's process is pristine → 8.107.0 PASSES and WORKS (login OK,
+  zero crashes, owner-confirmed 2026-11-01). Working recipe: PayPal 8.107.0 sideloaded +
+  Magisk Zygisk DISABLED + PayPal kept on denylist (entry is harmless without Zygisk).
+  ⚠ Trade-off: Zygisk-off disables ALL Zygisk-based hiding (Shamiko, denylist) for other
+  apps (N26 is on the denylist — owner must verify N26 still works). 10.x would STILL
+  crash with Zygisk off (separate StrongBox hardware limit). Full write-up:
+  docs/gapps.md "Case study: PayPal on Nopenix". Also: do NOT update PayPal via Play —
+  re-sideload 8.107.0 instead.
+- 2026-11-01 (6th) — PAYPAL SOLVED (downgrade): PayPal 9.2.0 (owner-provided APKMirror
+  .apkm from /sdcard/Download; 10.19.0 did NOT work) installs + RUNS on prod build:
+  login screen renders, pid alive 35s+, ZERO crash-buffer entries. So the 10.x
+  AppVerifier crash was version-specific, NOT device-inherent. Root cause theory
+  refined: 10.x requests StrongBox-backed keys; Exynos 9825 keymaster 4.0 TEE has no
+  StrongBox SE (pm list features: no android.hardware.strongbox) → keystore2
+  HARDWARE_TYPE_UNAVAILABLE → NPE instead of graceful fallback. 9.2.0 predates that
+  path. MAINTENANCE: (1) installer=null, NOT a Play install → Play won't auto-update
+  it, but Play MAY still nag; if it ever force-updates, expect crash-loop again.
+  (2) Community intel: 10.x on custom ROMs = active battlefield (heise/XDA 2026);
+  surgical fix exists = LSPosed/Vector module "oslokrok" (no-ops AppVerifier.run,
+  supports 10.14-10.19, needs Zygisk+LSPosed). (3) frida probing on this phone is
+  DANGEROUS: frida-server spawn/attach attempts caused repeated device reboots
+  (agent-injection timeouts on d2s zygote) — do NOT retry frida on this device.
+  frida-server binaries left in /data/local/tmp/ (inert). Aurora Store (com.aurora.store,
+  installed via F-Droid APK) was used as Play-CDN source for 10.19.0; kept installed.
+- 2026-11-01 (5th) — PAYPAL SIDELOAD: INSTALLED BUT CANNOT RUN (root cause proven).
+  Play filters PayPal ("Your device isn't compatible" — verified via direct market://
+  listing open, not just search). All major APK mirrors dead/blocked for PayPal:
+  APKMirror + APKPure = Cloudflare 403 from this host's residential egress IP
+  (redacted, still blocked), APKCombo domain NXDOMAIN, Uptodown turnstile flow broken (their loader
+  crashes when ad-network scripts are refused — fundingchoices/ssm.codes blocked on
+  this host), most mirrors now mark PayPal "external download" → Play (DMCA takedowns).
+  WORKING SOURCE: Aurora Store (F-Droid APK, com.aurora.store_76.apk, anonymous
+  session) downloaded PayPal 10.19.0 from Play's own CDN and installed it. RESULT:
+  crash-loop at startup — `NullPointerException at com.paypal.oslo.core.startup.
+  AppVerifier.run` — SAME crash with the owner's APKMirror .apkm (base+arm64+en+
+  xxxhdpi splits, session install OK). AppVerifier = PayPal's obfuscated anti-tamper/
+  integrity module (Lo/a reflective dispatch helper, string decryption via $$a/$$c,
+  runtime probes); decompiled classes22.dex shows reflective env probes that throw
+  when the device isn't recognized. NOT an APK-source problem — it's the ROM-level
+  Play-Integrity limit (docs/daily-driver.md). Old crDroid 12.9 worked only because
+  upstream bundled TrickyStore + PIF (docs/history.md). Aurora Store left installed;
+  can be removed (pm uninstall com.aurora.store). Next options: older PayPal version
+  via Aurora's version list, or owner decision on PIF/TrickyStore (currently out of
+  scope per 2026-10-30).
+- 2026-11-01 (4th) — GAPPS FIX COMPLETE: MindTheGapps 16.0.0-arm64-20261023_034858
 - 2026-11-01 (4th) — GAPPS FIX COMPLETE: MindTheGapps 16.0.0-arm64-20261023_034858
   sideloaded from our Lineage recovery (agent-driven; `Total xfer: 1.00x`). GmsCore/
   GSF/Phonesky/Velvet/Wellbeing/PartnerSetup/Restore now in /product|/system_ext
@@ -859,3 +923,69 @@
   permission before wiping /data, every time, even when policy says wipe
   (e.g. dev->prod transition). Owner confirmed wipe OK for THIS transition
   only. Never format /data without an explicit fresh OK in that session.
+- 2026-11-13 — GPS "no signal" in Traccar + UrbanSportsClub ROOT CAUSE (investigation only, no changes made): com.google.android.gms has runtime ACCESS_FINE/COARSE/BACKGROUND_LOCATION all granted=false with NO USER_SET flag, and uid appops COARSE/FINE_LOCATION=ignore. Consequence: GMS NetworkLocationProvider shows enabled=false/allowed=false and its FusedLocationProvider churns requests (register/deregister loops in dumpsys location event log, 11-11 18:38) then goes OFF — every app using FusedLocationProviderClient (traccar 10363, urbansportsclub 10371, xiaomi.wearable 10367: 11h47m active fused, 0 locations) gets NOTHING. Platform gps provider itself is HEALTHY: Waze (direct HIGH_ACCURACY request) got 4328 locations; GNSS KPI: 8631 fixes over 8d, TTFF ~21s, CN0 ~37.5, GPS+BEIDOU+GALILEO+L5 (BCM4775). Likely fallout of the 2026-11-01 GApps re-flash (MindTheGapps): GMS location consent never completed on the fresh install. RESOLVED same day (owner approved): pm grant com.google.android.gms {ACCESS_FINE,ACCESS_COARSE,ACCESS_BACKGROUND}_LOCATION + am force-stop com.google.android.gms (safe, auto-respawns). Verified via dumpsys location event log: 15:34:34 gps provider received location → delivered to fused_location_provider with WorkSource{traccar}, fused last-location fresh, Traccar MONITOR_HIGH_POWER_LOCATION counting (11s). FLP churn loop GONE. Lesson: after any MindTheGapps flash, GMS location consent never completes → pm-grant gms location perms post-flash as routine step. UI hint: the Settings permission page shows "Google Play Services is your location service" — a red herring, grants must go to gms itself.
+
+- 2026-12-01 (OTA battle plan, step 0/1) — FIRST REAL OTA CYCLE (13.1/Nov ASB).
+  Step 0 (breaking-changes): crDroid 13.1 = Nov 2026 ASB (216 CVEs incl.
+  zero-click RCE CVE-2026-58868) via manifest forks + lineage-23.2 merges;
+  kernel IDENTICAL to upstream (Dec 2024 base, no Nov kernel backports — known gap).
+  No partition/vbmeta/format changes found -> no soft-brick vectors from upstream.
+  Step 1 sync ran: hit vendor/lineage checkout collision (local staged mods);
+  resolved via stash->sync->pop; upstream CR_VERSION bumped 12.13->12.14,
+  took upstream value + kept `?=` (nopenix.mk CR_VERSION:=13.0 still wins).
+  SPL VERIFIED post-sync: RELEASE_PLATFORM_SECURITY_PATCH=2026-11-01
+  (vendor/lineage/release/flag_values/bp4a/*.textproto). Local patches intact:
+  gen_build_prop (build/soong), d2s fork 5 commits, exynos9820-common audio HAL,
+  vendor/lineage common.mk/version.mk/clean_headers. Keys: releasekey
+  fingerprint 12:1C:87:...:AA verified. Ready for owner go (Step 2).
+
+- 2026-12-02 (21:15 UTC) — OVERNIGHT BUILD PLAN: owner chose "wait in this
+  session until 03:00 UTC, then fire build" (worst case = no-op). Fallback
+  guard at /srv/android/nopenix-overnight-guard.sh (cron 03:05 UTC Dec 3):
+  if build lock free -> detached `nopenix-build.sh --variant both` to
+  /srv/android/logs/nopenix-build-overnight.log; if lock held -> no-op.
+  Build expected to finish ~07:00-09:00 UTC. Steps 4-9 follow in the morning.
+
+- 2026-12-03 (08:05 UTC) — PIPELINE REFACTOR BUGS FOUND+FIXED (2x nounset aborts).
+  (1) nopenix-build.sh: `$SIGNED`/`$OTA` were `local` inside the sign
+  subshell; post-sign stages (magisk/rooted/staging) referenced them
+  unbound under `set -u` -> abort at "magisk zip start" AFTER sign+OTA+channel
+  check all succeeded (dev artifacts in out/ were complete). Fixed: subshell
+  assigns globals + post-sign block re-derives SIGNED/OTA/REC. (2)
+  make-magisk-zip.sh: `$HUB_DIR` used at line 77 but NEVER defined (the
+  make-rooted-ota.sh port didn't carry the def) -> abort after boot patch.
+  ALSO latent since 2026-11-01: helper magisk-patch-boot.sh expects
+  boot.img in WORK ROOT; make-magisk-zip.sh extracted to IMAGES/ and passed
+  $WORK -> "no boot.img" (rooted-ota does `cp tf/IMAGES/boot.img boot.img`;
+  magisk-zip didn't). All three fixed; magisk zip isolated-tested OK
+  (19.5MB, sha 971eab48...). LESSON: scripts/*.sh share one strict-mode
+  surface — test each stage standalone before a full pipeline run.
+
+- 2026-12-03 (~08:35 UTC) — THIRD SCRIPT BUG (magisk-zip OUTDIR order).
+  make-magisk-zip.sh did `mkdir -p "$OUTDIR"` AFTER signapk wrote into
+  OUTDIR (line 144 vs 139) -> ENOENT when pipeline passed non-existent
+  staging-magisk-work. Moved mkdir before ZIPOUT. Note: isolated tests MUST
+  reproduce pipeline conditions (no pre-created outdir) or they lie.
+  Also pre-flighted make-rooted-ota.sh (15-20 min, works; needs ABSOLUTE TF
+  path — it cd's into $WORK). All post-sign stages now isolated-tested.
+  Dev rooted OTA (test): Nopenix-dev-13.0-20261203-d2s-ROOTED.zip sha
+  19688d88... (1.53GB). Earlier finding: make-magisk-zip HUB_DIR + boot.img
+  staging bugs (same batch). Full --sign-only pipeline resumed 08:32.
+
+- 2026-12-03 (~13:20 UTC) — NOV 2026 ASB FULL APPLICABILITY vs d2s build.
+  Userspace (216-CVE bulletin: Framework RCE CVE-2026-58868 9.8-class,
+  System RCEs, ~70 Framework EoP/ID/DoS): ALL PATCHED by this build
+  (SPL 2026-11-01). Kernel tier (-05, unpatched — no upstream backport):
+  BT CVE-2026-89774 (8.8) + CVE-2026-53256 (8.0) APPLICABLE (BCM43XX,
+  BT=y, AV:A proximity-bounded); HID CVE-2026-80604 (8.8) low (paired
+  device needed); FUSE CVE-2026-58829 + dmabuf -58825/26/27/28 + f2fs
+  CVE-2025-38627/CVE-2026-46242 + binder CVE-2026-23184 + networking
+  CVE-2026-43284 APPLICABLE (all compiled in). pKVM (59044/45/48,
+  58824/44/47, 59042/43/46/47) N/A on 4.14. NFC CVE-2026-64011 N/A
+  (no NFC HW, CONFIG_NFC off). TLS CVE-2026-23240/31533 N/A (CONFIG_TLS
+  off). Mali CVE-2026-9040/11891 APPLICABLE (BIFROST R32P1=y — Mali-G76
+  in Exynos 9825). MTK modem/vendor, Unisoc, Qualcomm, PowerVR: ALL N/A
+  (Exynos SoC). Mitigations on: PAN, KASLR, seccomp, userspace BPF gate.
+  Verdict: userspace fully covered; kernel gap = BT + Mali + a few
+  compiled-in subsystems, proximity/paired-device bounded. Backport
+  follow-up scoped later; does not block 13.1.

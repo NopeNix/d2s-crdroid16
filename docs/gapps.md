@@ -164,6 +164,121 @@ stable, 0 crash entries.
   itself. If you need Play to see a clean environment, re-evaluate whether the
   entry is really needed before re-adding it.
 
+## Case study: PayPal on Nopenix (2026-11-01, fully diagnosed)
+
+PayPal is the strictest app tested on this ROM so far — its anti-tamper
+("RASP" / `com.paypal.oslo.core.startup.AppVerifier`) combines an on-device
+check with server-side version gating. What we learned, version by version
+(all sideloaded from APKMirror `.apkm` bundles, base + arm64 + en + xxxhdpi
+splits via `pm install-create`/`install-write`/`install-commit`):
+
+| PayPal version | Client-side | Server-side |
+|---|---|---|
+| 10.19.0 | ❌ Crash-loop at startup: `NullPointerException at com.paypal.oslo.core.startup.AppVerifier.run` | never reached |
+| 9.2.0 | ✅ Runs, real login form | ❌ "this beta is not available for your account yet" (server gate) |
+| 8.107.0 + Zygisk ON | ✅ Runs | ❌ "Something went wrong… try your browser" (`AppTerminationActivity`) |
+| **8.107.0 + Zygisk OFF, PayPal on denylist** | ✅ Runs | ✅ **WORKS — login + app functional** |
+
+**Why 10.x crashes locally (proven via logcat + static analysis):** 10.x
+requests a **StrongBox-backed** key pair (`setIsStrongBoxBacked(true)`).
+The Exynos 9825 has only the old `android.hardware.keymaster@4.0` TEE — no
+StrongBox secure element (`pm list features` shows no
+`android.hardware.strongbox`). keystore2 answers
+`Error::Km(r#HARDWARE_TYPE_UNAVAILABLE)` (keystore code -68), the app gets
+`StrongBoxUnavailableException`, and its obfuscated verifier NPEs instead of
+falling back. This is a **hardware generation limit**, not a ROM bug — no
+ROM fix exists. Old crDroid 12.9 only "worked" because upstream bundled
+TrickyStore + Play Integrity Fix (see `docs/history.md`), which faked the
+keystore layer.
+
+**Why 8.107 with Zygisk ON failed but Zygisk OFF works (the important one):**
+
+- With **Zygisk enabled**, Magisk's denylist *injects Zygisk hooks into the
+  denylisted app's process* to hide root. That injection is exactly what
+  PayPal's anti-tamper detects (in-process hooks/injected libs) → server
+  rejects the app.
+- With **Zygisk disabled**, Magisk injects nothing into app processes.
+  PayPal's process is pristine → anti-tamper passes → server accepts.
+- Keeping the denylist entry is harmless in this mode (no in-process hook
+  anymore) and keeps whatever unmounting behavior remains.
+
+⚠️ **Trade-off:** disabling Zygisk also disables all Zygisk-dependent hiding
+(Shamiko, denylist enforcement) for *other* apps — e.g. banking apps on the
+denylist lose their Zygisk-based hiding. Verify those apps still work after
+switching. And 10.x would still crash even with Zygisk off (the StrongBox
+requirement is separate), so the working setup is 8.107/9.2-era PayPal only.
+
+**Server-side gates are real:** the "beta not available" string does not
+exist in any PayPal APK — it is a server feature-flag. PayPal has been
+A/B-gating old versions since ~2026-09-26 (documented even on certified
+Play devices). Version 8.107.0 is the community-verified last stable that
+still passes both checks; 9.2.0 runs but is server-gated per account.
+
+**Operational notes:**
+- Sideloaded PayPal installs with `installerPackageName=null` → Play will
+  not auto-update it. Do NOT "update" it via Play or a newer APK: 10.x
+  crash-loops on this hardware. If it ever gets updated, re-sideload 8.107.0.
+- The only known path to 10.x on this hardware is the LSPosed/Vector module
+  **oslokrok** (no-ops `AppVerifier.run()`; supports 10.14–10.19) — but it
+  requires Zygisk, which re-introduces the injection PayPal detects, so it
+  conflicts with the working 8.107 setup above.
+- Do NOT use frida on this device for probing: frida-server spawn/attach
+  repeatedly **rebooted the phone** (agent-injection timeouts on the d2s
+  zygote, 2026-11-01). Static analysis on the host is the safe method.
+- Aurora Store (F-Droid) is installed as a fallback source for Play-gated
+  apps; it fetched 10.19.0 from Play's own CDN when mirrors were blocked.
+
+## Case study: GMS location broken after GApps flash (2026-11-13, fixed)
+
+**Symptom:** Traccar (`org.traccar.client`) and UrbanSportsClub
+(`com.urbansportsclub`) could not get a GPS fix. Worked fine before.
+
+**Diagnosis chain (all read-only):**
+- Platform GNSS was healthy the whole time: `dumpsys location` KPI showed
+  8631 fixes / 8 days, TTFF ~21 s, CN0 ~37.5, GPS+BeiDou+Galileo+L5
+  (BCM4775). Waze, which requests the platform `gps` provider *directly*,
+  kept working — this alone ruled out hardware/HAL/driver.
+- Both broken apps (and `com.xiaomi.wearable`, which also silently suffered:
+  11 h47 m active fused requests → 0 locations) route through **GMS
+  FusedLocationProviderClient**. Their requests appear in `dumpsys location`
+  as `gms[fused_location_provider]` with the app in the WorkSource, and the
+  event log showed the classic churn loop: register → deregister →
+  re-register every few seconds, then `ProviderRequest[OFF]`.
+- The network provider showed `enabled=false allowed=false` with
+  `identity=10255/com.google.android.gms[network_location_provider]`.
+- Root cause: **`com.google.android.gms` itself had NO location runtime
+  permissions** — `ACCESS_FINE/COARSE/BACKGROUND_LOCATION` all
+  `granted=false` with no `USER_SET` flag (never granted, never prompted
+  after the 2026-11-01 MindTheGapps sideload), and uid appops
+  `COARSE/FINE_LOCATION=ignore`. Without them GMS cannot run NLP and its
+  FLP fails on every request.
+
+**Gotchas:**
+- The Settings permission page for Google Play services shows "Google Play
+  Services is your location service" and bounces you to Location settings —
+  a UI dead end; the grant never gets applied that way on this ROM.
+- `pm grant` + force-stop of GMS is enough; **no reboot, no wipe needed**.
+  GMS respawns itself within ~10 s of force-stop.
+
+**Fix (owner-approved, applied 2026-11-13):**
+```bash
+adb shell pm grant com.google.android.gms android.permission.ACCESS_FINE_LOCATION
+adb shell pm grant com.google.android.gms android.permission.ACCESS_COARSE_LOCATION
+adb shell pm grant com.google.android.gms android.permission.ACCESS_BACKGROUND_LOCATION
+adb shell am force-stop com.google.android.gms   # GMS auto-respawns; makes it re-read perms
+```
+**Verified via `dumpsys location` event log:** `gps provider received
+location` → `delivered to gms[fused_location_provider]` with
+`WorkSource{org.traccar.client}`; fused provider got a fresh fix and
+Traccar's `MONITOR_HIGH_POWER_LOCATION` appop started counting. Churn loop
+gone.
+
+**Post-flash maintenance rule (add to any future GApps flash checklist):**
+After sideloading MindTheGapps (or any GMS refresh), grant GMS its location
+permissions as a routine step — its consent prompt does not reliably appear
+on this build, and every FLP-based app (which is almost everything) breaks
+silently until it is granted.
+
 ## Scope note
 
 This file is **not** referenced by the release pipeline and Nopenix builds do
